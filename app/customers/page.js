@@ -1,44 +1,113 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { fetchData, postData } from "../../lib/api";
+import { fetchData, postData, deleteData } from "../../lib/api";
 import Table from "../../components/Table";
-import { Button, Input } from "../../components/UI";
+import Button from "../../components/Button";
+import { Input } from "../../components/Input";
+import { Card } from "../../components/UI";
 
 export default function CustomersPage() {
   const [data, setData] = useState([]);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
+  const [loading, setLoading] = useState(false);
 
   async function load() {
-    const res = await fetchData("/customers");
-    setData(res);
+    try {
+      const res = await fetchData("/customers");
+      setData(res);
+    } catch (error) {
+      console.error("Failed to load customers:", error);
+    }
   }
 
   useEffect(() => { load(); }, []);
 
   async function handleSubmit(e) {
     e.preventDefault();
-    await postData("/customers", { name, email });
-    setName("");
-    setEmail("");
-    load();
+    if (!name || !email) {
+      alert("Please fill in all fields");
+      return;
+    }
+
+    setLoading(true);
+    try {
+      await postData("/customers", { name, email });
+      setName("");
+      setEmail("");
+      load();
+    } catch (error) {
+      alert("Failed to add customer: " + error.message);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function handleDelete(id) {
+    if (!confirm("Are you sure you want to delete this customer?")) {
+      return;
+    }
+
+    try {
+      await deleteData(`/customers/${id}`);
+      load();
+    } catch (error) {
+      alert("Failed to delete customer: " + error.message);
+    }
   }
 
   return (
-    <div className="max-w-4xl mx-auto">
-      <h1 className="text-2xl font-bold mb-4">Customers</h1>
-
-      {/* Card */}
-      <div className="border rounded-xl p-4 shadow-sm bg-white">
-        <form onSubmit={handleSubmit} className="grid grid-cols-3 gap-3">
-          <Input placeholder="Name" value={name} onChange={e=>setName(e.target.value)} />
-          <Input placeholder="Email" value={email} onChange={e=>setEmail(e.target.value)} />
-          <Button>Add</Button>
-        </form>
+    <div className="max-w-6xl mx-auto px-4 py-8">
+      <div className="mb-8">
+        <h1 className="text-3xl font-bold text-secondary-900 mb-2">Customers</h1>
+        <p className="text-secondary-600">Manage your customer database</p>
       </div>
 
-      <Table columns={["id","name","email"]} data={data} />
+      {/* Add Customer Form */}
+      <Card title="Add New Customer" className="mb-8">
+        <form onSubmit={handleSubmit} className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <Input 
+            placeholder="Name" 
+            value={name} 
+            onChange={e=>setName(e.target.value)}
+            required
+          />
+          <Input 
+            placeholder="Email" 
+            value={email} 
+            onChange={e=>setEmail(e.target.value)}
+            type="email"
+            required
+          />
+          <Button 
+            type="submit"
+            loading={loading}
+            disabled={!name || !email}
+          >
+            Add Customer
+          </Button>
+        </form>
+      </Card>
+
+      {/* Customers Table */}
+      <Card>
+        <Table 
+          columns={["id","name","email","actions"]}
+          data={data.map(item => ({
+            ...item,
+            actions: (
+              <Button
+                variant="danger"
+                size="sm"
+                onClick={() => handleDelete(item.id)}
+              >
+                Delete
+              </Button>
+            )
+          }))}
+        />
+      </Card>
     </div>
   );
 }
